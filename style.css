@@ -479,3 +479,31 @@ input[type=range] {
 .dense .cell small {
     font-size: .5rem
 }
+
+.quiz {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px
+}
+
+.quiz>div:last-child {
+    flex: 1 1 260px;
+    text-align: center
+}
+
+.grid.ref {
+    width: min(100%, 260px);
+    margin: 0 auto
+}
+
+.ref .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--navy)
+}
+
+.ref .cell.seen {
+    border: 6px double var(--navy)
+}
