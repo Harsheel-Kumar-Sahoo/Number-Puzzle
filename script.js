@@ -81,14 +81,14 @@ function walker(box, g, o = {}) {
   /* Stuck is only announced when the child tries to move on from the dead end */
   const stuck = () => { if (!f[here()] || legal().length) return false; pop('Stuck', 'There is no legal move from here. Press Undo last move and try another way.'); return true };
   function go(d) {
-    if (busy || !f[here()] || stuck()) return; const from = here(), t = dest(d), k = f[from];
+    if (busy || !f[here()] || stuck()) return; const from = here(), t = dest(d), k = f[from], hit = guess === t;
     if (t < 0) note = `${N[d]} ${k} leaves the grid. Try another direction.`; else if (path.includes(t)) note = 'You have been on that square. Try another way.';
     else { note = `You moved ${N[d].toLowerCase()} ${k}.` + (guess != null ? (guess == t ? ' Your guess was right.' : ' You landed away from your guess.') : ''); path.push(t); guess = null; face = d; busy = fresh = true }
-    draw(); if (!busy) return; hop($('.grid', e), from, t, d, () => { busy = false; if (!f[t]) { pop('You reached END', `It took ${path.length - 1} moves.`); o.done?.() } o.move?.(path, legal().length) })
+    draw(); if (!busy) return; hop($('.grid', e), from, t, d, () => { busy = false; if (!f[t]) { pop('You reached END', `It took ${path.length - 1} moves.`); o.done?.() } if (hit) o.hit?.(); o.move?.(path, legal().length) })
   }
   function to(t) { if (busy || stuck()) return; const d = [0, 1, 2, 3].find(d => dest(d) == t); if (d != null) go(d); else { note = `That square is not exactly ${f[here()]} away in a straight line.`; draw() } }
   click(e, (a, v) => {
-    if (busy) return; if (a == 'go') go(+v); else if (a == 'cell') { if (o.predict && guess != +v) { guess = +v; note = 'Guess marked. Now press a direction.'; draw() } else to(+v) }
+    if (busy) return; if (a == 'go') go(+v); else if (a == 'cell') { if (o.predict) { guess = +v; note = 'Guess marked. Now press a direction.'; draw() } else to(+v) }
     else if (a == 'undo') { path.pop(); guess = null; note = 'Back one move.'; draw(); o.undo?.() } else { path = [0]; guess = null; note = 'Cleared. You are at START.'; draw() }
   }); draw()
 }
@@ -186,7 +186,7 @@ const learn = [
 
 const missions = [
   ['Mission 1: Walk the maze', (b, done) => { note(b, 'First try Down from START. Press Clear. Then try Right, then Down. Can you move from there? Now find END. Numbers on used squares show your landing order.'); walker(b, A, { done }) }],
-  ['Play again: five by five', (b, done) => { note(b, 'Before each move, tap the square where you think you will land. Then press a direction.'); walker(b, B, { predict: 1, done: () => { if (!b.q) { b.q = 1; write(b, 'q1', '1. Where did you change direction? Point to one turn and explain why you made it.', () => write(b, 'talk', 'Talk with a partner: where did you have a choice? What helped you decide?', done)) } } }) }],
+  ['Play again: five by five', (b, done) => { note(b, 'Tap the square where you think you will land. Then press a direction. If the robot lands on your guess, you clear this step.'); walker(b, B, { predict: 1, hit: () => { pop('Correct guess', 'The robot landed on your square.'); done() } }) }],
   ['Mission 2: Be the programmer', (b, done) => { note(b, 'Lines 1 and 2 are written. Quick check comes first.'); choose(b, 'After move 2 you face up. For move 3, what do you need?', ['Turn right once, then 3 F', 'Turn right twice, then 3 F', 'Turn right once, then 1 F'], 0, 'Move 3 goes across to the right, on a square marked 3.', () => { if (b.q) return; b.q = 1; note(b, 'Finish lines 3 and 4. Press Run next line to test each one.'); coder(b, A, { fixed: ['FF', 'RRF'], face: 2, lockFace: 1, want: ['FF', 'RRF', 'RFFF', 'RFF'], done: () => chain(b, [(x, go) => choose(x, 'Facing after move 3?', N, 1, 'Turn right once from Up.', go), x => choose(x, 'Facing after move 4?', N, 2, 'Turn right once from Right.', done)]) }) }) }],
   ['Mission 3: Run it. Fix it.', (b, done) => {
     note(b, 'Work in a team. The programmer stays quiet, the robot follows exactly, and the tester checks each distance. Bug hunt: the robot faces RIGHT and runs F F. The programmer wanted it to go down.');
