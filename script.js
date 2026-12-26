@@ -11,7 +11,8 @@ const el = (box, html = '') => { const e = document.createElement('div'); e.inne
 const click = (e, f) => e.onclick = ev => { const b = ev.target.closest('[data-a]'); if (!b) return; const { a, v } = b.dataset; f(a, v, b); if (!b.isConnected) e.querySelector(`[data-a="${a}"][data-v="${v}"]`)?.focus({ preventScroll: true }) };
 const btn = (a, label, v = '', x = '') => `<button data-a="${a}" data-v="${v}" ${x}>${label}</button>`;
 const say = (e, t) => $('.msg', e).textContent = t;
-const grid = (n, f) => `<div class="grid" style="--n:${n}">${Array.from({ length: n * n }, (_, i) => { const [h, c = ''] = f(i); return `<button class="cell ${c}" data-a="cell" data-v="${i}" data-drop="${i}" aria-label="Row ${(i / n | 0) + 1} column ${i % n + 1} ${h.replace(/<[^>]*>/g, ' ')}">${h}</button>` }).join('')}</div>`;
+const ends = (i, n) => i == 0 ? ' start' : i == n * n - 1 ? ' end' : '';
+const grid = (n, f, mark) => `<div class="grid" style="--n:${n}">${Array.from({ length: n * n }, (_, i) => { const [h, c = ''] = f(i); return `<button class="cell ${c}${mark ? ends(i, n) : ''}" data-a="cell" data-v="${i}" data-drop="${i}" aria-label="Row ${(i / n | 0) + 1} column ${i % n + 1} ${h.replace(/<[^>]*>/g, ' ')}">${h}</button>` }).join('')}</div>`;
 const step1 = (i, d, k, n) => { const r = (i / n | 0) + D[d][0] * k, c = i % n + D[d][1] * k; return r < 0 || c < 0 || r >= n || c >= n ? -1 : r * n + c };
 
 /* drag: drop sends a click with the target square; a plain tap clicks the button */
@@ -75,7 +76,7 @@ function walker(box, g, o = {}) {
   const n = g.length, f = g.flat(), e = el(box); let path = [0], guess, note = '', face = 2, busy = false, fresh = false;
   const here = () => path.at(-1), dest = d => step1(here(), d, f[here()], n), legal = () => [0, 1, 2, 3].filter(d => f[here()] && dest(d) >= 0 && !path.includes(dest(d)));
   function draw() {
-    const k = f[here()]; e.innerHTML = `<div class="big" aria-live="polite">${k ? 'Move ' + k : 'END reached'}</div>` + grid(n, i => [`${i == here() ? `<span data-drag="bot">${bot(face)}</span>` : ''}<b>${f[i]}</b><small>${i == guess ? 'My guess' : i == 0 ? 'START' : !f[i] ? 'END' : path.includes(i) && i != here() ? path.indexOf(i) : ''}</small>`, i == here() ? 'here' : path.includes(i) ? 'seen' : '']) +
+    const k = f[here()]; e.innerHTML = `<div class="big" aria-live="polite">${k ? 'Move ' + k : 'END reached'}</div>` + grid(n, i => [`${i == here() ? `<span data-drag="bot">${bot(face)}</span>` : ''}<b>${f[i]}</b><small>${i == guess ? 'My guess' : i == 0 ? 'START' : !f[i] ? 'END' : path.includes(i) && i != here() ? path.indexOf(i) : ''}</small>`, i == here() ? 'here' : path.includes(i) ? 'seen' : ''], 1) +
       `<div class="row">${[3, 0, 2, 1].map(d => btn('go', arrow(d) + N[d], d)).join('')}</div><div class="row">${btn('undo', 'Undo last move', '', path.length < 2 ? 'disabled' : '')}${btn('clear', 'Clear')}</div><p class="msg" role="status">${note}</p>`; if (o.trail) $('.grid', e).insertAdjacentHTML('beforeend', trailSvg(n, path, fresh)); fresh = false; drags(e, (_, t) => to(t))
   }
   /* Stuck is only announced when the child tries to move on from the dead end */
@@ -99,11 +100,11 @@ function coder(box, g, o) {
   const reset = () => { trail = [0]; dir = face }; reset();
   function draw() {
     const pos = trail.at(-1); e.innerHTML = (o.lockFace ? `<p class="hand">Start facing ${N[face]}</p>` : `<div class="row"><b>At START, face:</b>${N.map((x, d) => btn('face', arrow(d) + x, d, `aria-pressed="${face == d}"`)).join('')}</div>`) +
-      `<div class="two"><div><b>Number grid</b>${grid(n, i => [`<b>${f[i]}</b><small>${i == 0 ? 'START' : !f[i] ? 'END' : ''}</small>`, i == pos ? 'here' : ''])}</div><div><b>Blank test grid</b>${grid(n, i => { const k = trail.indexOf(i); return [i == pos && dir != null ? bot(dir) : k > 0 ? String(k) : i == 0 ? '<small>START</small>' : i == n * n - 1 ? '<small>END</small>' : '', trail.includes(i) ? 'seen' : ''] })}</div></div>` +
+      `<div class="two"><div><b>Number grid</b>${grid(n, i => [`<b>${f[i]}</b><small>${i == 0 ? 'START' : !f[i] ? 'END' : ''}</small>`, i == pos ? 'here' : ''], 1)}</div><div><b>Blank test grid</b>${grid(n, i => { const k = trail.indexOf(i); return [i == pos && dir != null ? bot(dir) : k > 0 ? String(k) : i == 0 ? '<small>START</small>' : i == n * n - 1 ? '<small>END</small>' : '', trail.includes(i) ? 'seen' : ''] }, 1)}</div></div>` +
       lines.map((l, i) => `<div class="line ${i == sel ? 'sel' : ''}" data-drop="${i}">${btn('sel', 'Line ' + (i + 1), i, i < fx.length ? 'disabled' : '')}<b>${[...l].join(' ') || 'empty'}</b>${i < fx.length ? '' : btn('del', 'Remove line', i)}</div>`).join('') +
       `<div class="row">${['F', 'R'].map(c => btn('add', 'Add ' + c, c, `data-drag="${c}"`)).join('')}${btn('back', 'Remove last letter')}${btn('line', 'Add line')}${btn('clear', 'Clear')}</div><div class="row">${btn('run', 'Run next line', '', 'class="alt"')}${btn('reset', 'Reset robot')}</div><p class="msg" role="status">${note}</p>`; drags(e, (c, t) => add(c, t))
   }
-  function add(c, i = sel) { if (i < fx.length) return; if (lines[i] == null) return; lines[i] += c; sel = i; reset(); note = `Added ${c} to line ${i + 1}.`; draw() }
+  function add(c, i = sel) { if (i < fx.length) return; if (lines[i] == null) return; lines[i] += c; sel = i; if (!o.keep || i < trail.length - 1) reset(); note = `Added ${c} to line ${i + 1}.`; draw() }
   function run() {
     const k = trail.length - 1, pos = trail.at(-1), l = lines[k], need = f[pos]; let err;
     if (face == null) err = 'Choose which way the robot faces at START.'; else if (!need) return; else if (!l) err = `Line ${k + 1} is empty. Add R to turn, then ${need} F.`;
@@ -112,7 +113,7 @@ function coder(box, g, o) {
       if (!m) err = 'Turn first, then walk. Put every R before the F letters. Each line needs an F.'; else if (m[2].length != need) err = `You stand on ${need}, so the line needs ${need} F. It has ${m[2].length}.`;
       else if (t < 0) err = 'The robot leaves the grid. Check the turns.'; else if (trail.includes(t)) err = 'That square was used already. Choose a different move.';
       else if (o.want && l != o.want[k]) err = 'That is a legal move, but not the route on the worked example. Check page 4’s path: down, up, across, down.';
-      else { trail.push(t); dir = d; note = `Line ${k + 1}: the robot faces ${N[d]} and lands on ${f[t]}.` }
+      else { trail.push(t); dir = d; note = `Line ${k + 1}: the robot faces ${N[d]} and lands on ${f[t]}.`; if (o.keep && f[t]) { if (lines.length < trail.length) lines.push(''); sel = trail.length - 1 } }
     }
     if (err) { note = err; draw(); pop('Not yet', err); return } draw(); busy = true; hop(e.querySelectorAll('.grid')[1], pos, trail.at(-1), dir, () => { busy = false; if (!f[trail.at(-1)]) o.done(lines.slice(0, trail.length - 1), face) })
   }
@@ -120,7 +121,7 @@ function coder(box, g, o) {
     if (busy) return; if (a == 'run') return run(); if (a == 'add') return add(v);
     if (a == 'face') { face = +v; reset(); note = 'Robot facing ' + N[face] + '.' } else if (a == 'sel') { sel = +v; note = `Line ${sel + 1} chosen.` }
     else if (a == 'del') { lines.splice(+v, 1); if (lines.length == fx.length) lines.push(''); sel = lines.length - 1; reset(); note = 'Line removed.' }
-    else if (a == 'back') { if (sel >= fx.length) lines[sel] = lines[sel].slice(0, -1); reset(); note = 'Last letter removed.' }
+    else if (a == 'back') { if (sel >= fx.length) lines[sel] = lines[sel].slice(0, -1); if (!o.keep || sel < trail.length - 1) reset(); note = 'Last letter removed.' }
     else if (a == 'line') { lines.push(''); sel = lines.length - 1; note = 'New line added.' } else if (a == 'clear') { lines = [...fx, '']; sel = fx.length; reset(); note = 'Program cleared.' } else if (a == 'reset') { reset(); note = 'Robot is back at START.' } else return; draw()
   }); draw()
 }
@@ -128,7 +129,7 @@ function coder(box, g, o) {
 /* child places every number */
 function builder(box, g, done) {
   const f = g.flat(), n = g.length, e = el(box); let k = 0, note = '';
-  function draw() { e.innerHTML = `<p class="hand">Add ${f[k]} to row ${(k / n | 0) + 1}, column ${k % n + 1}.</p>` + grid(n, i => [i < k ? `<b>${f[i]}</b>` : '', i == k ? 'next' : '']) + `<div class="row">${[0, 1, 2, 3, 4, 5].map(v => btn('put', v, v, `data-drag="${v}"`)).join('')}</div><div class="row">${btn('back', 'Remove last number', '', k ? '' : 'disabled')}${btn('clear', 'Clear board')}</div><p class="msg" role="status">${note}</p>`; drags(e, (v, t) => put(+v, t)) }
+  function draw() { e.innerHTML = `<p class="hand">Add ${f[k]} to row ${(k / n | 0) + 1}, column ${k % n + 1}.</p>` + grid(n, i => [i < k ? `<b>${f[i]}</b>` : '', i == k ? 'next' : ''], 1) + `<div class="row">${[0, 1, 2, 3, 4, 5].map(v => btn('put', v, v, `data-drag="${v}"`)).join('')}</div><div class="row">${btn('back', 'Remove last number', '', k ? '' : 'disabled')}${btn('clear', 'Clear board')}</div><p class="msg" role="status">${note}</p>`; drags(e, (v, t) => put(+v, t)) }
   function put(v, t = k) { if (t != k || v != f[k]) { note = `Put ${f[k]} in the dashed square.`; return draw() } k++; note = `${v} added. ${f.length - k} to go.`; if (k == f.length) { e.remove(); pop('Board built', 'Now solve it.'); done() } else draw() }
   click(e, (a, v) => { if (a == 'put') put(+v); else if (a != 'cell') { k = a == 'back' ? k - 1 : 0; note = 'Removed.'; draw() } }); draw()
 }
@@ -138,7 +139,7 @@ function write(box, key, q, done) {
   const e = el(box, `<div class="card"><label for="${key}"><b>${q}</b></label><textarea id="${key}" rows="3"></textarea>${btn('s', 'Save answer')}</div>`); const t = $('textarea', e); t.value = S.t[key] || '';
   click(e, () => { if (t.value.trim().length < 3) return pop('Write first', 'Write a few words, then save.'); S.t[key] = t.value; save(); if (done) done(); else pop('Saved', 'Your answer is saved.') })
 }
-const refGrid = (g, path) => `<div class="grid ref" style="--n:${g.length}" role="img" aria-label="Grid showing ${path.length - 1} moves">${g.flat().map((v, i) => { const k = path.indexOf(i); return `<div class="cell ${k < 0 ? '' : 'seen'}"><b>${v}</b><small>${k == 0 ? 'START' : k > 0 ? 'Move ' + k : ''}</small></div>` }).join('')}${trailSvg(g.length, path)}</div>`;
+const refGrid = (g, path) => `<div class="grid ref" style="--n:${g.length}" role="img" aria-label="Grid showing ${path.length - 1} moves">${g.flat().map((v, i) => { const k = path.indexOf(i); return `<div class="cell ${k < 0 ? '' : 'seen'}${ends(i, g.length)}"><b>${v}</b><small>${k == 0 ? 'START' : k > 0 ? 'Move ' + k : ''}</small></div>` }).join('')}${trailSvg(g.length, path)}</div>`;
 function choose(box, q, opts, right, hint, done, path) { const e = el(box, `<div class="card ${path ? 'quiz' : ''}">${path ? refGrid(A, path) : ''}<div><b>${q}</b><div class="row">${opts.map((x, i) => btn('c', x, i)).join('')}</div></div></div>`); click(e, (a, v) => { if (+v == right) { pop('Correct', opts[right]); done() } else pop('Try again', hint) }) }
 function typed(box, q, ok, hint, done) { const e = el(box, `<div class="card"><label><b>${q}</b><input autocomplete="off"></label>${btn('s', 'Check answer')}</div>`); click(e, () => { if (ok($('input', e).value.trim().toLowerCase())) { pop('Correct', 'Well done.'); done() } else pop('Try again', hint) }) }
 
@@ -226,18 +227,19 @@ function route() {
   document.querySelectorAll('nav a').forEach(a => a.hash == '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (h == 'learn') flow(el(app), 'l', learn, ['Try It', 'try']); else if (h == 'missions') flow(el(app), 'm', missions, ['Challenge', 'challenge']); else if (h == 'challenge') flow(el(app), 'c', challenge, ['Home', 'home']);
   else if (h == 'try') {
-    const top = el(app), s = el(app), win = { trail: 1, done: confetti }; let n = 5;
-    const tabs = k => top.innerHTML = '<h1>Try It</h1><div class="row">' + ['4 × 4 maze', 'N × N maze'].map((x, i) => btn('m', x, i, `aria-pressed="${i == k}"`)).join('') + '</div>';
-    const go = k => {
-      tabs(k); s.innerHTML = ''; if (!k) return walker(s, A, win);
+    const top = el(app), s = el(app); let n = 5, size = 0, fr = 0, maze;
+    const toggle = (a, names, on) => `<div class="row">${names.map((x, i) => btn(a, x, i, `aria-pressed="${i == on}"`)).join('')}</div>`;
+    const play = (box, g) => fr ? coder(box, g, { keep: 1, done: ls => { pop('You reached END', `It took ${ls.length} lines.`); confetti() } }) : walker(box, g, { trail: 1, done: confetti });
+    const go = () => {
+      top.innerHTML = '<h1>Try It</h1>' + toggle('m', ['4 × 4 maze', 'N × N maze'], size) + toggle('mode', ['Arrows', 'F and R'], fr); s.innerHTML = ''; s.className = ''; if (!size) return play(s, A);
       const bar = el(s, `<label class="slider"><b></b><input type="range" min="3" max="8" value="${n}"></label><div class="row">${btn('new', 'New maze')}</div>`), board = el(s);
-      const make = () => { $('b', bar).textContent = `Size: ${n} × ${n}`; board.innerHTML = ''; board.className = n > 5 ? 'dense' : ''; walker(board, randomMaze(n), win) };
-      $('input', bar).oninput = ev => { n = +ev.target.value; make() }; click(bar, make); make()
+      const make = renew => { if (renew || !maze) maze = randomMaze(n); $('b', bar).textContent = `Size: ${n} × ${n}`; board.innerHTML = ''; board.className = n > 5 ? 'dense' : ''; play(board, maze) };
+      $('input', bar).oninput = ev => { n = +ev.target.value; make(true) }; click(bar, () => make(true)); make()
     };
-    click(top, (a, v) => go(+v)); go(0); el(app, '<div class="row"><a class="btn alt" href="#missions">Next: Missions</a></div>')
+    click(top, (a, v) => { if (a == 'm') size = +v; else fr = +v; go() }); go();el(app, '<div class="row"><a class="btn alt" href="#missions">Next: Missions</a></div>')
   }
   else {
-    el(app, `<h1>Number Puzzle</h1><p class="hand msg">The square under your feet tells you how far you must go.</p><div class="grid" style="--n:4" aria-label="A robot hopping from START to END">${A.flat().map(v => `<div class="cell btn">${v}</div>`).join('')}<div id="bot">${bot(2)}</div></div><div class="cards">${[['learn', 'Learn', 'One rule at a time.'], ['try', 'Try It', 'Hop freely.'], ['missions', 'Missions', 'Walk, program and fix.'], ['challenge', 'Challenge', 'Build the boards and solve.']].map(c => `<a class="card" href="#${c[0]}"><h2>${c[1]}</h2>${c[2]}</a>`).join('')}</div><div class="row"><a class="btn alt" href="#learn">Next: Learn</a></div>`);
+    el(app, `<h1>Number Puzzle</h1><p class="hand msg">The square under your feet tells you how far you must go.</p><div class="grid" style="--n:4" aria-label="A robot hopping from START to END">${A.flat().map((v, i) => `<div class="cell btn${ends(i, 4)}">${v}</div>`).join('')}<div id="bot">${bot(2)}</div></div><div class="cards">${[['learn', 'Learn', 'One rule at a time.'], ['try', 'Try It', 'Hop freely.'], ['missions', 'Missions', 'Walk, program and fix.'], ['challenge', 'Challenge', 'Build the boards and solve.']].map(c => `<a class="card" href="#${c[0]}"><h2>${c[1]}</h2>${c[2]}</a>`).join('')}</div><div class="row"><a class="btn alt" href="#learn">Next: Learn</a></div>`);
     const path = [[0, 0, 2], [0, 2, 0], [0, 1, 1], [3, 1, 2], [3, 3, 2]]; let k = 0; const hop = () => { const [x, y, d] = path[k++ % 5]; Object.assign($('#bot').style, { left: x * 25 + '%', top: y * 25 + '%' }); $('#bot svg').style.transform = `rotate(${d * 90}deg)`; if (!calm()) $('#bot').animate([{ translate: '0 0', scale: 1 }, { translate: '0 -35%', scale: 1.3 }, { translate: '0 0', scale: 1 }], 600) }; hop(); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) timer = setInterval(hop, 1200)
   }
   scrollTo(0, 0)

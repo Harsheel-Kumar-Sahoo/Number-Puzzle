@@ -507,3 +507,16 @@ input[type=range] {
 .ref .cell.seen {
     border: 6px double var(--navy)
 }
+
+/* START and END squares */
+.grid .cell.start {
+    background: #b9e6a8;
+    border-color: #2E7D32;
+    color: var(--navy)
+}
+
+.grid .cell.end {
+    background: #ffd36b;
+    border-color: #B3411A;
+    color: var(--navy)
+}
